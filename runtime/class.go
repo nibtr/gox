@@ -24,11 +24,19 @@ func (f *Class) String() string {
 
 func (f *Class) Call(i *Interpreter, args []any) (any, error) {
 	instance := NewClassInstance(f, make(map[string]any))
+	initializer := f.findMethod("init")
+	if initializer != nil {
+		initializer.Bind(instance).Call(i, args)
+	}
 	return instance, nil
 }
 
 func (f *Class) Arity() int {
-	return 0
+	initializer := f.findMethod("init")
+	if initializer == nil {
+		return 0
+	}
+	return initializer.Arity()
 }
 
 func (f *Class) findMethod(name string) *Function {

@@ -15,6 +15,7 @@ type ClassType int
 const (
 	FunctionTypeNone FunctionType = iota
 	FunctionTypeFunction
+	FunctionTypeInitializer
 	FunctionTypeMethod
 )
 
@@ -83,6 +84,9 @@ func (r *Resolver) VisitClassStmt(stmt *ast.ClassStmt) error {
 
 	for _, method := range stmt.Methods {
 		decl := FunctionTypeMethod
+		if method.Name.Lexeme == "init" {
+			decl = FunctionTypeInitializer
+		}
 		r.resolveFunction(&method, decl)
 	}
 
@@ -179,6 +183,13 @@ func (r *Resolver) VisitReturnStmt(stmt *ast.ReturnStmt) error {
 		}
 	}
 	if stmt.Value != nil {
+		if r.CurrentFunction == FunctionTypeInitializer {
+			return &parser.ParseError{
+				Token:   &stmt.Keyword,
+				Message: "Can't return a value from an initializer.",
+			}
+		}
+
 		return r.resolveExpr(stmt.Value)
 	}
 

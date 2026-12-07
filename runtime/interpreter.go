@@ -419,7 +419,7 @@ func (v *Interpreter) VisitPrintStmt(stmt *ast.PrintStmt) error {
 }
 
 func (v *Interpreter) VisitFunctionStmt(stmt *ast.FunctionStmt) error {
-	function := &Function{declaration: stmt, closure: v.environment}
+	function := NewFunction(stmt, v.environment, false)
 	v.environment.define(stmt.Name.Lexeme, function)
 	return nil
 }
@@ -447,10 +447,7 @@ func (v *Interpreter) VisitClassStmt(stmt *ast.ClassStmt) error {
 	methods := make(map[string]*Function)
 
 	for _, method := range stmt.Methods {
-		fn := &Function{
-			declaration: &method,
-			closure:     v.environment,
-		}
+		fn := NewFunction(&method, v.environment, method.Name.Lexeme == "init")
 		methods[method.Name.Lexeme] = fn
 	}
 
