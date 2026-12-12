@@ -25,6 +25,12 @@ type ExprVisitor interface {
 	VisitLiteral(n *Literal) (any, error)
 	// VisitVariable evaluates variable expressions (identifier lookup)
 	VisitVariable(n *Variable) (any, error)
+	// VisitGetExpr evaluates a property access
+	VisitGetExpr(n *GetExpr) (any, error)
+	// VisitSetExpr evaluates an expression and assign to property
+	VisitSetExpr(n *SetExpr) (any, error)
+	// VisitThisExpr evaluates a this expression
+	VisitThisExpr(n *ThisExpr) (any, error)
 }
 
 type Expr interface {
@@ -77,6 +83,21 @@ type Variable struct {
 	Name lexer.Token
 }
 
+type GetExpr struct {
+	Object Expr
+	Name   lexer.Token
+}
+
+type SetExpr struct {
+	Object Expr
+	Name   lexer.Token
+	Value  Expr
+}
+
+type ThisExpr struct {
+	Keyword lexer.Token
+}
+
 func (n *Assign) Accept(v ExprVisitor) (any, error) {
 	return v.VisitAssignExpr(n)
 }
@@ -111,4 +132,16 @@ func (n *Literal) Accept(v ExprVisitor) (any, error) {
 
 func (n *Variable) Accept(v ExprVisitor) (any, error) {
 	return v.VisitVariable(n)
+}
+
+func (n *GetExpr) Accept(v ExprVisitor) (any, error) {
+	return v.VisitGetExpr(n)
+}
+
+func (n *SetExpr) Accept(v ExprVisitor) (any, error) {
+	return v.VisitSetExpr(n)
+}
+
+func (n *ThisExpr) Accept(v ExprVisitor) (any, error) {
+	return v.VisitThisExpr(n)
 }

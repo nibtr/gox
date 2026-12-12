@@ -1,0 +1,13 @@
+class Cake {
+  init(flavor, adjective) {
+    this.flavor = flavor;
+    this.adjective = adjective;
+  }
+
+  taste() {
+    print "The " + this.flavor + " cake is " + this.adjective + "!";
+  }
+}
+
+var cake = Cake("German chocolate", "delicious");
+cake.taste();

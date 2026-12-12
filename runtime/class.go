@@ -1,0 +1,83 @@
+package runtime
+
+import (
+	"fmt"
+
+	"github.com/nibtr/gox/lexer"
+)
+
+type Class struct {
+	Name    string
+	Methods map[string]*Function
+}
+
+func NewClass(name string, methods map[string]*Function) *Class {
+	return &Class{
+		Name:    name,
+		Methods: methods,
+	}
+}
+
+func (f *Class) String() string {
+	return f.Name
+}
+
+func (f *Class) Call(i *Interpreter, args []any) (any, error) {
+	instance := NewClassInstance(f, make(map[string]any))
+	initializer := f.findMethod("init")
+	if initializer != nil {
+		initializer.Bind(instance).Call(i, args)
+	}
+	return instance, nil
+}
+
+func (f *Class) Arity() int {
+	initializer := f.findMethod("init")
+	if initializer == nil {
+		return 0
+	}
+	return initializer.Arity()
+}
+
+func (f *Class) findMethod(name string) *Function {
+	if v, ok := f.Methods[name]; ok {
+		return v
+	}
+	return nil
+}
+
+type ClassInstance struct {
+	Klass  *Class
+	Fields map[string]any
+}
+
+func NewClassInstance(klass *Class, fields map[string]any) *ClassInstance {
+	return &ClassInstance{
+		Klass:  klass,
+		Fields: fields,
+	}
+}
+
+func (ci *ClassInstance) String() string {
+	return fmt.Sprintf("%v instance", ci.Klass.Name)
+}
+
+func (ci *ClassInstance) Get(name lexer.Token) (any, error) {
+	if v, ok := ci.Fields[name.Lexeme]; ok {
+		return v, nil
+	}
+
+	method := ci.Klass.findMethod(name.Lexeme)
+	if method != nil {
+		return method.Bind(ci), nil
+	}
+
+	return nil, &RuntimeError{
+		Token:   &name,
+		Message: fmt.Sprintf("Undefined property '%v'.", name.Lexeme),
+	}
+}
+
+func (ci *ClassInstance) Set(name lexer.Token, value any) {
+	ci.Fields[name.Lexeme] = value
+}

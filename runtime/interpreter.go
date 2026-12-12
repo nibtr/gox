@@ -291,6 +291,48 @@ func (v *Interpreter) VisitVariable(expr *ast.Variable) (any, error) {
 	return v.lookUpVariable(&expr.Name, expr)
 }
 
+func (v *Interpreter) VisitGetExpr(expr *ast.GetExpr) (any, error) {
+	object, err := v.evaluate(expr.Object)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := object.(*ClassInstance); ok {
+		return v.Get(expr.Name)
+	}
+
+	return nil, &RuntimeError{
+		Token:   &expr.Name,
+		Message: "Only instances have properties.",
+	}
+}
+
+func (v *Interpreter) VisitSetExpr(expr *ast.SetExpr) (any, error) {
+	object, err := v.evaluate(expr.Object)
+	if err != nil {
+		return nil, err
+	}
+
+	instance, ok := object.(*ClassInstance)
+	if !ok {
+		return nil, &RuntimeError{
+			Token:   &expr.Name,
+			Message: "Only instances have fields.",
+		}
+	}
+
+	value, err := v.evaluate(expr.Value)
+	if err != nil {
+		return nil, err
+	}
+
+	instance.Set(expr.Name, value)
+	return value, nil
+}
+
+func (v *Interpreter) VisitThisExpr(expr *ast.ThisExpr) (any, error) {
+	return v.lookUpVariable(&expr.Keyword, expr)
+}
+
 // ----------- Statement section -------------------
 
 func (v *Interpreter) VisitVarStmt(stmt *ast.VarStmt) error {
@@ -377,7 +419,7 @@ func (v *Interpreter) VisitPrintStmt(stmt *ast.PrintStmt) error {
 }
 
 func (v *Interpreter) VisitFunctionStmt(stmt *ast.FunctionStmt) error {
-	function := &Function{declaration: stmt, closure: v.environment}
+	function := NewFunction(stmt, v.environment, false)
 	v.environment.define(stmt.Name.Lexeme, function)
 	return nil
 }
@@ -398,6 +440,22 @@ func (v *Interpreter) VisitReturnStmt(stmt *ast.ReturnStmt) error {
 
 func (v *Interpreter) VisitBlockStmt(stmt *ast.BlockStmt) error {
 	return v.executeBlock(stmt.Statements, NewEnvironmentWithEnclosing(v.environment))
+}
+
+func (v *Interpreter) VisitClassStmt(stmt *ast.ClassStmt) error {
+	v.environment.define(stmt.Name.Lexeme, nil)
+	methods := make(map[string]*Function)
+
+	for _, method := range stmt.Methods {
+		fn := NewFunction(&method, v.environment, method.Name.Lexeme == "init")
+		methods[method.Name.Lexeme] = fn
+	}
+
+	class := NewClass(stmt.Name.Lexeme, methods)
+	if err := v.environment.assign(stmt.Name, class); err != nil {
+		return err
+	}
+	return nil
 }
 
 // ------------------- Helpers ---------------------

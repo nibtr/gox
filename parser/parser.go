@@ -9,6 +9,11 @@ import (
 	"github.com/nibtr/gox/lexer"
 )
 
+const (
+	fnKindFunction = "function"
+	fnKindMethod   = "method"
+)
+
 type parser struct {
 	tokens    []lexer.Token
 	current   uint32
@@ -68,8 +73,10 @@ func (p *parser) declaration() ast.Stmt {
 	var err error
 
 	switch {
+	case p.match(lexer.CLASS):
+		stmt, err = p.classDeclaration()
 	case p.match(lexer.FUNC):
-		stmt, err = p.function("function")
+		stmt, err = p.function(fnKindFunction)
 	case p.match(lexer.VAR):
 		stmt, err = p.varDeclaration()
 	default:
@@ -152,6 +159,40 @@ func (p *parser) varDeclaration() (ast.Stmt, error) {
 	}
 
 	return &ast.VarStmt{Name: *name, Initializer: initializer}, nil
+}
+
+func (p *parser) classDeclaration() (ast.Stmt, error) {
+	name, err := p.consume(lexer.IDENTIFIER, "Expect class name.")
+	if err != nil {
+		return nil, err
+	}
+
+	_, err = p.consume(lexer.LEFT_BRACE, "Expect '{' before class body.")
+	if err != nil {
+		return nil, err
+	}
+
+	methods := []ast.FunctionStmt{}
+	for !p.check(lexer.RIGHT_BRACE) && !p.IsAtEnd() {
+		f, err := p.function(fnKindMethod)
+		if err != nil {
+			return nil, err
+		}
+
+		if val, ok := f.(*ast.FunctionStmt); ok {
+			methods = append(methods, *val)
+		}
+	}
+
+	_, err = p.consume(lexer.RIGHT_BRACE, "Expect '}' after class body.")
+	if err != nil {
+		return nil, err
+	}
+
+	return &ast.ClassStmt{
+		Name:    *name,
+		Methods: methods,
+	}, nil
 }
 
 func (p *parser) statement() (ast.Stmt, error) {
@@ -423,6 +464,14 @@ func (p *parser) assignment() (ast.Expr, error) {
 			name := v.Name
 			return &ast.Assign{Name: name, Value: value}, nil
 		}
+		if v, ok := expr.(*ast.GetExpr); ok {
+			get := v
+			return &ast.SetExpr{
+				Object: get.Object,
+				Name:   get.Name,
+				Value:  value,
+			}, nil
+		}
 
 		p.error(equals, "invalid assignment target.")
 	}
@@ -632,6 +681,12 @@ func (p *parser) call() (ast.Expr, error) {
 			if err != nil {
 				return nil, err
 			}
+		} else if p.match(lexer.DOT) {
+			name, err := p.consume(lexer.IDENTIFIER, "Expect property name after '.'.")
+			if err != nil {
+				return nil, err
+			}
+			expr = &ast.GetExpr{Object: expr, Name: *name}
 		} else {
 			break
 		}
@@ -653,6 +708,10 @@ func (p *parser) primary() (ast.Expr, error) {
 	if p.match(lexer.NUMBER, lexer.STRING) {
 		t := p.previous()
 		return &ast.Literal{Value: t.Literal}, nil
+	}
+	if p.match(lexer.THIS) {
+		t := p.previous()
+		return &ast.ThisExpr{Keyword: *t}, nil
 	}
 	if p.match(lexer.IDENTIFIER) {
 		return &ast.Variable{Name: *p.previous()}, nil

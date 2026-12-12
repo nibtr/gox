@@ -10,10 +10,18 @@ import (
 )
 
 type FunctionType int
+type ClassType int
 
 const (
-	None FunctionType = iota
-	Function
+	FunctionTypeNone FunctionType = iota
+	FunctionTypeFunction
+	FunctionTypeInitializer
+	FunctionTypeMethod
+)
+
+const (
+	ClassTypeNone ClassType = iota
+	ClassTypeClass
 )
 
 // Resolver is a struct that performs sematic-analysis in a new
@@ -26,6 +34,7 @@ type Resolver struct {
 	// The scope stack used for local block scopes.
 	Scopes          []scope
 	CurrentFunction FunctionType
+	CurrentClass    ClassType
 }
 
 // scope behaves like a linked list - the chain of Environment objects.
@@ -33,12 +42,58 @@ type Resolver struct {
 // whether or not we have finished resolving that variable’s initializer
 type scope map[string]bool
 
+// peek returns the innermost scope. ok is false when s is empty
+// (i.e. we are at global scope).
+func peek(s []scope) (sc scope, ok bool) {
+	if len(s) == 0 {
+		return nil, false
+	}
+	return s[len(s)-1], true
+}
+
+// pop returns s without its innermost scope. Popping an empty
+// stack is a no-op and returns s unchanged.
+func pop(s []scope) []scope {
+	if len(s) == 0 {
+		return s
+	}
+	return s[:len(s)-1]
+}
+
 func NewResolver(i *runtime.Interpreter) *Resolver {
 	return &Resolver{
 		Interpreter:     i,
 		Scopes:          make([]scope, 0),
-		CurrentFunction: None,
+		CurrentFunction: FunctionTypeNone,
 	}
+}
+
+// ---------- Statements -----------
+
+func (r *Resolver) VisitClassStmt(stmt *ast.ClassStmt) error {
+	enclosingClass := r.CurrentClass
+	r.CurrentClass = ClassTypeClass
+
+	r.declare(&stmt.Name)
+	r.define(&stmt.Name)
+
+	r.beginScope()
+	if sc, ok := peek(r.Scopes); ok {
+		sc["this"] = true
+	}
+
+	for _, method := range stmt.Methods {
+		decl := FunctionTypeMethod
+		if method.Name.Lexeme == "init" {
+			decl = FunctionTypeInitializer
+		}
+		r.resolveFunction(&method, decl)
+	}
+
+	r.endScope()
+	r.CurrentClass = enclosingClass
+
+	return nil
 }
 
 func (r *Resolver) VisitBlockStmt(stmt *ast.BlockStmt) error {
@@ -61,8 +116,8 @@ func (r *Resolver) VisitVarStmt(stmt *ast.VarStmt) error {
 }
 
 func (r *Resolver) VisitVariable(expr *ast.Variable) (any, error) {
-	if len(r.Scopes) != 0 {
-		if defined, ok := r.Scopes[len(r.Scopes)-1][expr.Name.Lexeme]; ok && !defined {
+	if sc, ok := peek(r.Scopes); ok {
+		if defined, declared := sc[expr.Name.Lexeme]; declared && !defined {
 			return nil, &parser.ParseError{
 				Token:   &expr.Name,
 				Message: "Can't read local variable in its own initializer.",
@@ -88,7 +143,7 @@ func (r *Resolver) VisitFunctionStmt(stmt *ast.FunctionStmt) error {
 		return err
 	}
 	r.define(&stmt.Name)
-	if err := r.resolveFunction(stmt, Function); err != nil {
+	if err := r.resolveFunction(stmt, FunctionTypeFunction); err != nil {
 		return err
 	}
 	return nil
@@ -121,13 +176,20 @@ func (r *Resolver) VisitPrintStmt(stmt *ast.PrintStmt) error {
 }
 
 func (r *Resolver) VisitReturnStmt(stmt *ast.ReturnStmt) error {
-	if r.CurrentFunction == None {
+	if r.CurrentFunction == FunctionTypeNone {
 		return &parser.ParseError{
 			Token:   &stmt.Keyword,
 			Message: "Can't return from top-level code.",
 		}
 	}
 	if stmt.Value != nil {
+		if r.CurrentFunction == FunctionTypeInitializer {
+			return &parser.ParseError{
+				Token:   &stmt.Keyword,
+				Message: "Can't return a value from an initializer.",
+			}
+		}
+
 		return r.resolveExpr(stmt.Value)
 	}
 
@@ -154,6 +216,8 @@ func (r *Resolver) VisitWhileStmt(stmt *ast.WhileStmt) error {
 
 func (r *Resolver) VisitBreakStmt(stmt *ast.BreakStmt) error       { return nil }
 func (r *Resolver) VisitContinueStmt(stmt *ast.ContinueStmt) error { return nil }
+
+// ------------ Expressions ----------------
 
 func (r *Resolver) VisitBinary(expr *ast.Binary) (any, error) {
 	if err := r.resolveExpr(expr.Left); err != nil {
@@ -223,6 +287,28 @@ func (r *Resolver) VisitTernary(expr *ast.Ternary) (any, error) {
 	return nil, nil
 }
 
+func (r *Resolver) VisitGetExpr(n *ast.GetExpr) (any, error) {
+	r.resolveExpr(n.Object)
+	return nil, nil
+}
+
+func (r *Resolver) VisitSetExpr(n *ast.SetExpr) (any, error) {
+	r.resolveExpr(n.Value)
+	r.resolveExpr(n.Object)
+	return nil, nil
+}
+
+func (r *Resolver) VisitThisExpr(n *ast.ThisExpr) (any, error) {
+	if r.CurrentClass == ClassTypeNone {
+		return nil, &runtime.RuntimeError{
+			Token:   &n.Keyword,
+			Message: "Cannot use 'this' outside of a class",
+		}
+	}
+	r.resolveLocal(n, &n.Keyword)
+	return nil, nil
+}
+
 // ------- Helpers ---------
 
 func (r *Resolver) ResolveStmts(stmts []ast.Stmt) error {
@@ -248,16 +334,16 @@ func (r *Resolver) beginScope() {
 }
 
 func (r *Resolver) endScope() {
-	r.Scopes = r.Scopes[:len(r.Scopes)-1] // pop
+	r.Scopes = pop(r.Scopes)
 }
 
 func (r *Resolver) declare(name *lexer.Token) error {
-	if len(r.Scopes) == 0 {
+	scope, ok := peek(r.Scopes)
+	if !ok {
 		return nil
 	}
 
-	scope := r.Scopes[len(r.Scopes)-1] // peek
-	if _, ok := scope[name.Lexeme]; ok {
+	if _, exists := scope[name.Lexeme]; exists {
 		return &parser.ParseError{
 			Token:   name,
 			Message: "Already variable with this name in this scope.",
@@ -269,11 +355,12 @@ func (r *Resolver) declare(name *lexer.Token) error {
 }
 
 func (r *Resolver) define(name *lexer.Token) {
-	if len(r.Scopes) == 0 {
+	scope, ok := peek(r.Scopes)
+	if !ok {
 		return
 	}
 
-	r.Scopes[len(r.Scopes)-1][name.Lexeme] = true
+	scope[name.Lexeme] = true
 }
 
 func (r *Resolver) resolveLocal(expr ast.Expr, name *lexer.Token) {

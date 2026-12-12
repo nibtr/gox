@@ -46,7 +46,7 @@ any string literal.
 ```
 expression -> assignment ;
 
-assignment -> IDENTIFIER "=" assignment
+assignment -> (call ".")? IDENTIFIER "=" assignment
               | ternary ;
 
 ternary    -> logic_or
@@ -60,7 +60,7 @@ term       -> factor ( ( "-" | "+" ) factor )* ;
 factor     -> unary ( ( "/" | "*" ) unary )* ;
 unary      -> ( "!" | "-" ) unary | call ;
 
-call       -> primary ( "(" arguments? ")" )* ;
+call       -> primary ( "(" arguments? ")" | "." IDENTIFIER )* ;
 arguments  -> expression ( "," expression )* ;
 
 primary    -> NUMBER | STRING | "true" | "false" | "nil"
@@ -73,9 +73,12 @@ primary    -> NUMBER | STRING | "true" | "false" | "nil"
 ```
 program     -> declaration* EOF ;
 
-declaration -> funcDecl
+declaration -> classDecl
+             | funcDecl
              | varDecl 
              | statement ;
+
+classDecl   -> "class" IDENTIFER "{" function* "}" ;
 
 funcDecl    -> "func" function ;
 function    -> IDENTIFER "(" parameters? ")" block ;
