@@ -60,6 +60,7 @@ const (
 	// keywords
 	AND
 	CLASS
+	STATIC
 	ELSE
 	FALSE
 	FUNC
@@ -110,6 +111,7 @@ var tokenName = map[TokenType]string{
 
 	AND:      "AND",
 	CLASS:    "CLASS",
+	STATIC:   "STATIC",
 	ELSE:     "ELSE",
 	FALSE:    "FALSE",
 	FUNC:     "FUNC",
@@ -133,6 +135,7 @@ var tokenName = map[TokenType]string{
 var keywords = map[string]TokenType{
 	"and":      AND,
 	"class":    CLASS,
+	"static":   STATIC,
 	"else":     ELSE,
 	"false":    FALSE,
 	"func":     FUNC,

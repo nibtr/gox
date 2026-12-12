@@ -7,14 +7,16 @@ import (
 )
 
 type Class struct {
-	Name    string
-	Methods map[string]*Function
+	Name      string
+	Methods   map[string]*Function
+	MetaClass *Class
 }
 
-func NewClass(name string, methods map[string]*Function) *Class {
+func NewClass(name string, methods map[string]*Function, metaClass *Class) *Class {
 	return &Class{
-		Name:    name,
-		Methods: methods,
+		Name:      name,
+		Methods:   methods,
+		MetaClass: metaClass,
 	}
 }
 

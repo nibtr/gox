@@ -173,14 +173,25 @@ func (p *parser) classDeclaration() (ast.Stmt, error) {
 	}
 
 	methods := []ast.FunctionStmt{}
+	staticMethods := []ast.FunctionStmt{}
+
 	for !p.check(lexer.RIGHT_BRACE) && !p.IsAtEnd() {
+		isMethodStatic := false
+		if p.match(lexer.STATIC) {
+			isMethodStatic = true
+		}
+
 		f, err := p.function(fnKindMethod)
 		if err != nil {
 			return nil, err
 		}
 
 		if val, ok := f.(*ast.FunctionStmt); ok {
-			methods = append(methods, *val)
+			if isMethodStatic {
+				staticMethods = append(staticMethods, *val)
+			} else {
+				methods = append(methods, *val)
+			}
 		}
 	}
 
@@ -190,8 +201,9 @@ func (p *parser) classDeclaration() (ast.Stmt, error) {
 	}
 
 	return &ast.ClassStmt{
-		Name:    *name,
-		Methods: methods,
+		Name:          *name,
+		Methods:       methods,
+		StaticMethods: staticMethods,
 	}, nil
 }
 
@@ -814,7 +826,7 @@ func (p *parser) previous() *lexer.Token {
 	return &p.tokens[p.current-1]
 }
 
-// consume advances the current pointer if it's the same as `t`
+// consume advances the current pointer if it's the same as `t`, else return error
 func (p *parser) consume(t lexer.TokenType, message string) (*lexer.Token, error) {
 	if p.check(t) {
 		return p.advance(), nil

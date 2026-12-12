@@ -1,4 +1,8 @@
 class Cake {
+  static test() {
+    print "test static func";
+  }
+
   init(flavor, adjective) {
     this.flavor = flavor;
     this.adjective = adjective;
@@ -11,3 +15,4 @@ class Cake {
 
 var cake = Cake("German chocolate", "delicious");
 cake.taste();
+Cake.test();

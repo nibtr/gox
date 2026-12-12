@@ -444,17 +444,28 @@ func (v *Interpreter) VisitBlockStmt(stmt *ast.BlockStmt) error {
 
 func (v *Interpreter) VisitClassStmt(stmt *ast.ClassStmt) error {
 	v.environment.define(stmt.Name.Lexeme, nil)
-	methods := make(map[string]*Function)
 
+	// build static methods
+	staticMethods := make(map[string]*Function)
+	for _, method := range stmt.StaticMethods {
+		fn := NewFunction(&method, v.environment, false)
+		staticMethods[method.Name.Lexeme] = fn
+	}
+
+	// build methods
+	methods := make(map[string]*Function)
 	for _, method := range stmt.Methods {
 		fn := NewFunction(&method, v.environment, method.Name.Lexeme == "init")
 		methods[method.Name.Lexeme] = fn
 	}
 
-	class := NewClass(stmt.Name.Lexeme, methods)
+	metaClass := NewClass(fmt.Sprintf("%v metaclass", stmt.Name.Lexeme), staticMethods, nil)
+	class := NewClass(stmt.Name.Lexeme, methods, metaClass)
+
 	if err := v.environment.assign(stmt.Name, class); err != nil {
 		return err
 	}
+
 	return nil
 }
 
