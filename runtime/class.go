@@ -41,6 +41,20 @@ func (f *Class) Arity() int {
 	return initializer.Arity()
 }
 
+func (f *Class) Get(name lexer.Token) (any, error) {
+	if f.MetaClass != nil {
+		method := f.MetaClass.findMethod(name.Lexeme)
+		if method != nil {
+			return method, nil
+		}
+	}
+
+	return nil, &RuntimeError{
+		Token:   &name,
+		Message: fmt.Sprintf("Undefined property '%v'.", name.Lexeme),
+	}
+}
+
 func (f *Class) findMethod(name string) *Function {
 	if v, ok := f.Methods[name]; ok {
 		return v

@@ -296,6 +296,9 @@ func (v *Interpreter) VisitGetExpr(expr *ast.GetExpr) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if v, ok := object.(*Class); ok {
+		return v.Get(expr.Name)
+	}
 	if v, ok := object.(*ClassInstance); ok {
 		return v.Get(expr.Name)
 	}
