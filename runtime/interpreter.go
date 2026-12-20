@@ -296,11 +296,9 @@ func (v *Interpreter) VisitGetExpr(expr *ast.GetExpr) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if v, ok := object.(*Class); ok {
-		return v.Get(expr.Name)
-	}
-	if v, ok := object.(*ClassInstance); ok {
-		return v.Get(expr.Name)
+
+	if g, ok := object.(Getter); ok {
+		return g.Get(expr.Name)
 	}
 
 	return nil, &RuntimeError{
@@ -315,7 +313,7 @@ func (v *Interpreter) VisitSetExpr(expr *ast.SetExpr) (any, error) {
 		return nil, err
 	}
 
-	instance, ok := object.(*ClassInstance)
+	s, ok := object.(Setter)
 	if !ok {
 		return nil, &RuntimeError{
 			Token:   &expr.Name,
@@ -328,7 +326,7 @@ func (v *Interpreter) VisitSetExpr(expr *ast.SetExpr) (any, error) {
 		return nil, err
 	}
 
-	instance.Set(expr.Name, value)
+	s.Set(expr.Name, value)
 	return value, nil
 }
 

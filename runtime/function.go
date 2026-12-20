@@ -69,7 +69,7 @@ func (f *Function) Arity() int {
 	return len(f.declaration.Params)
 }
 
-func (f *Function) Bind(instance *ClassInstance) *Function {
+func (f *Function) Bind(instance any) *Function {
 	env := NewEnvironmentWithEnclosing(f.closure)
 	env.define("this", instance)
 	return NewFunction(f.declaration, env, f.isInitializer)
