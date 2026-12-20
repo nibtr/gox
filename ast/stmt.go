@@ -69,8 +69,9 @@ type VarStmt struct {
 }
 
 type ClassStmt struct {
-	Name    lexer.Token
-	Methods []FunctionStmt
+	Name          lexer.Token
+	Methods       []FunctionStmt
+	StaticMethods []FunctionStmt
 }
 
 func (s *FunctionStmt) Accept(v StmtVisitor) error {

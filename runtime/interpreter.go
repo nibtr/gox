@@ -296,8 +296,9 @@ func (v *Interpreter) VisitGetExpr(expr *ast.GetExpr) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if v, ok := object.(*ClassInstance); ok {
-		return v.Get(expr.Name)
+
+	if g, ok := object.(Getter); ok {
+		return g.Get(expr.Name)
 	}
 
 	return nil, &RuntimeError{
@@ -312,7 +313,7 @@ func (v *Interpreter) VisitSetExpr(expr *ast.SetExpr) (any, error) {
 		return nil, err
 	}
 
-	instance, ok := object.(*ClassInstance)
+	s, ok := object.(Setter)
 	if !ok {
 		return nil, &RuntimeError{
 			Token:   &expr.Name,
@@ -325,7 +326,7 @@ func (v *Interpreter) VisitSetExpr(expr *ast.SetExpr) (any, error) {
 		return nil, err
 	}
 
-	instance.Set(expr.Name, value)
+	s.Set(expr.Name, value)
 	return value, nil
 }
 
@@ -444,17 +445,28 @@ func (v *Interpreter) VisitBlockStmt(stmt *ast.BlockStmt) error {
 
 func (v *Interpreter) VisitClassStmt(stmt *ast.ClassStmt) error {
 	v.environment.define(stmt.Name.Lexeme, nil)
-	methods := make(map[string]*Function)
 
+	// build static methods
+	staticMethods := make(map[string]*Function)
+	for _, method := range stmt.StaticMethods {
+		fn := NewFunction(&method, v.environment, false)
+		staticMethods[method.Name.Lexeme] = fn
+	}
+
+	// build methods
+	methods := make(map[string]*Function)
 	for _, method := range stmt.Methods {
 		fn := NewFunction(&method, v.environment, method.Name.Lexeme == "init")
 		methods[method.Name.Lexeme] = fn
 	}
 
-	class := NewClass(stmt.Name.Lexeme, methods)
+	metaClass := NewClass(fmt.Sprintf("%v metaclass", stmt.Name.Lexeme), staticMethods, nil)
+	class := NewClass(stmt.Name.Lexeme, methods, metaClass)
+
 	if err := v.environment.assign(stmt.Name, class); err != nil {
 		return err
 	}
+
 	return nil
 }
 

@@ -90,6 +90,10 @@ func (r *Resolver) VisitClassStmt(stmt *ast.ClassStmt) error {
 		r.resolveFunction(&method, decl)
 	}
 
+	for _, method := range stmt.StaticMethods {
+		r.resolveFunction(&method, FunctionTypeMethod)
+	}
+
 	r.endScope()
 	r.CurrentClass = enclosingClass
 

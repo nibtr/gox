@@ -6,15 +6,25 @@ import (
 	"github.com/nibtr/gox/lexer"
 )
 
-type Class struct {
-	Name    string
-	Methods map[string]*Function
+type Getter interface {
+	Get(name lexer.Token) (any, error)
 }
 
-func NewClass(name string, methods map[string]*Function) *Class {
+type Setter interface {
+	Set(name lexer.Token, value any)
+}
+
+type Class struct {
+	Name      string
+	Methods   map[string]*Function
+	MetaClass *Class
+}
+
+func NewClass(name string, methods map[string]*Function, metaClass *Class) *Class {
 	return &Class{
-		Name:    name,
-		Methods: methods,
+		Name:      name,
+		Methods:   methods,
+		MetaClass: metaClass,
 	}
 }
 
@@ -37,6 +47,20 @@ func (f *Class) Arity() int {
 		return 0
 	}
 	return initializer.Arity()
+}
+
+func (f *Class) Get(name lexer.Token) (any, error) {
+	if f.MetaClass != nil {
+		method := f.MetaClass.findMethod(name.Lexeme)
+		if method != nil {
+			return method.Bind(f), nil
+		}
+	}
+
+	return nil, &RuntimeError{
+		Token:   &name,
+		Message: fmt.Sprintf("Undefined property '%v'.", name.Lexeme),
+	}
 }
 
 func (f *Class) findMethod(name string) *Function {

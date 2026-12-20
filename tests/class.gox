@@ -1,4 +1,9 @@
+// Happy path
 class Cake {
+  static test() {
+    print "test static func";
+  }
+
   init(flavor, adjective) {
     this.flavor = flavor;
     this.adjective = adjective;
@@ -11,3 +16,60 @@ class Cake {
 
 var cake = Cake("German chocolate", "delicious");
 cake.taste();
+Cake.test();
+
+// Edge cases
+class Cake {
+  static who() { print this; }
+}
+Cake.who();   // Cake
+
+// class Test {
+//   static test() { print this.flavor; }
+// }
+// Test.test();  // runtime error: Undefined property 'flavor'.
+
+// cake.test();  // runtime error: Undefined property 'test'.
+
+// Cake.taste(); // runtime error: Undefined property 'taste'.
+
+class A {
+  static foo() { print "static"; }
+  foo() { print "instance"; }
+}
+A.foo();      // static
+A().foo();    // instance
+
+class A {
+  static init() { print "static init"; }
+  init() { print "ctor"; }
+}
+A.init();     // static init
+A();          // ctor (and no "static init")
+
+class Cake {
+  init(f) { this.f = f; }
+  static make(f) { return this(f); }
+}
+print Cake.make("x").f;   // x
+
+class Math {
+  static add(a, b) { return a + b; }
+}
+print Math.add(1, 2);     // 3
+// Math.add(1);              // runtime error: Expected 2 arguments but got 1.
+
+class Cake {
+  static who() { print this; }
+}
+var f = Cake.who;
+f();          // Cake
+
+var x = 3;
+// print x.foo;  // runtime error: Only instances have properties.
+// x.foo = 1;    // runtime error: Only instances have fields.
+
+// static foo() {}          // parse error: only valid inside a class body
+// class A { static }       // parse error: expect method name
+func f() { print this; }  // resolver error: Can't use 'this' outside of a class.
+
