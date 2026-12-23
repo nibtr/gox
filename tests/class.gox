@@ -71,5 +71,5 @@ var x = 3;
 
 // static foo() {}          // parse error: only valid inside a class body
 // class A { static }       // parse error: expect method name
-func f() { print this; }  // resolver error: Can't use 'this' outside of a class.
+// func f() { print this; }  // resolver error: Can't use 'this' outside of a class.
 
