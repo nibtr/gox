@@ -69,6 +69,9 @@ func (f *Class) findMethod(name string) *Function {
 	if v, ok := f.Methods[name]; ok {
 		return v
 	}
+	if f.Superclass != nil {
+		return f.Superclass.findMethod(name)
+	}
 	return nil
 }
 
