@@ -77,6 +77,17 @@ func (r *Resolver) VisitClassStmt(stmt *ast.ClassStmt) error {
 	r.declare(&stmt.Name)
 	r.define(&stmt.Name)
 
+	if stmt.Superclass != nil && stmt.Name.Lexeme == stmt.Superclass.Name.Lexeme {
+		return &parser.ParseError{
+			Token:   &stmt.Superclass.Name,
+			Message: "A class cannot inherit from itself.",
+		}
+	}
+
+	if stmt.Superclass != nil {
+		r.resolveExpr(stmt.Superclass)
+	}
+
 	r.beginScope()
 	if sc, ok := peek(r.Scopes); ok {
 		sc["this"] = true

@@ -78,7 +78,7 @@ declaration -> classDecl
              | varDecl 
              | statement ;
 
-classDecl   -> "class" IDENTIFER "{" "static"? function* "}" ;
+classDecl   -> "class" IDENTIFER ( "<" IDENTIFIER )? {" "static"? function* "}" ;
 
 funcDecl    -> "func" function ;
 function    -> IDENTIFER "(" parameters? ")" block ;

@@ -444,6 +444,19 @@ func (v *Interpreter) VisitBlockStmt(stmt *ast.BlockStmt) error {
 }
 
 func (v *Interpreter) VisitClassStmt(stmt *ast.ClassStmt) error {
+	var superclass *Class
+	if stmt.Superclass != nil {
+		c, err := v.evaluate(stmt.Superclass)
+		if err != nil {
+			return err
+		}
+		if cast, ok := c.(*Class); !ok {
+			return &RuntimeError{Token: &stmt.Superclass.Name, Message: "Superclass must be a class."}
+		} else {
+			superclass = cast
+		}
+	}
+
 	v.environment.define(stmt.Name.Lexeme, nil)
 
 	// build static methods
@@ -460,8 +473,8 @@ func (v *Interpreter) VisitClassStmt(stmt *ast.ClassStmt) error {
 		methods[method.Name.Lexeme] = fn
 	}
 
-	metaClass := NewClass(fmt.Sprintf("%v metaclass", stmt.Name.Lexeme), staticMethods, nil)
-	class := NewClass(stmt.Name.Lexeme, methods, metaClass)
+	metaClass := NewClass(fmt.Sprintf("%v metaclass", stmt.Name.Lexeme), staticMethods, nil, nil)
+	class := NewClass(stmt.Name.Lexeme, methods, metaClass, superclass)
 
 	if err := v.environment.assign(stmt.Name, class); err != nil {
 		return err

@@ -15,16 +15,18 @@ type Setter interface {
 }
 
 type Class struct {
-	Name      string
-	Methods   map[string]*Function
-	MetaClass *Class
+	Name       string
+	Methods    map[string]*Function
+	Metaclass  *Class
+	Superclass *Class
 }
 
-func NewClass(name string, methods map[string]*Function, metaClass *Class) *Class {
+func NewClass(name string, methods map[string]*Function, metaclass *Class, superclass *Class) *Class {
 	return &Class{
-		Name:      name,
-		Methods:   methods,
-		MetaClass: metaClass,
+		Name:       name,
+		Methods:    methods,
+		Metaclass:  metaclass,
+		Superclass: superclass,
 	}
 }
 
@@ -50,8 +52,8 @@ func (f *Class) Arity() int {
 }
 
 func (f *Class) Get(name lexer.Token) (any, error) {
-	if f.MetaClass != nil {
-		method := f.MetaClass.findMethod(name.Lexeme)
+	if f.Metaclass != nil {
+		method := f.Metaclass.findMethod(name.Lexeme)
 		if method != nil {
 			return method.Bind(f), nil
 		}
