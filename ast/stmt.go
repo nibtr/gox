@@ -72,6 +72,7 @@ type ClassStmt struct {
 	Name          lexer.Token
 	Methods       []FunctionStmt
 	StaticMethods []FunctionStmt
+	Superclass    *Variable
 }
 
 func (s *FunctionStmt) Accept(v StmtVisitor) error {

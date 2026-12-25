@@ -334,6 +334,43 @@ func (v *Interpreter) VisitThisExpr(expr *ast.ThisExpr) (any, error) {
 	return v.lookUpVariable(&expr.Keyword, expr)
 }
 
+func (v *Interpreter) VisitSuperExpr(expr *ast.SuperExpr) (any, error) {
+	distance, ok := v.locals[expr]
+	if !ok {
+		// the resolver should always have resolved 'super'
+		return nil, &RuntimeError{Token: &expr.Keyword, Message: "Could not resolve 'super'."}
+	}
+
+	value, err := v.environment.getAt(distance, "super")
+	if err != nil {
+		return nil, err
+	}
+	superclass, ok := value.(*Class)
+	if !ok {
+		return nil, &RuntimeError{Token: &expr.Keyword, Message: "Superclass must be a class."}
+	}
+
+	// 'this' lives one environment closer than 'super'
+	thisValue, err := v.environment.getAt(distance-1, "this")
+	if err != nil {
+		return nil, err
+	}
+	instance, ok := thisValue.(*ClassInstance)
+	if !ok {
+		return nil, &RuntimeError{Token: &expr.Keyword, Message: "'this' is not an instance."}
+	}
+
+	method := superclass.findMethod(expr.Method.Lexeme)
+	if method == nil {
+		return nil, &RuntimeError{
+			Token:   &expr.Method,
+			Message: "Undefined property '" + expr.Method.Lexeme + "'.",
+		}
+	}
+
+	return method.Bind(instance), nil
+}
+
 // ----------- Statement section -------------------
 
 func (v *Interpreter) VisitVarStmt(stmt *ast.VarStmt) error {
@@ -444,7 +481,26 @@ func (v *Interpreter) VisitBlockStmt(stmt *ast.BlockStmt) error {
 }
 
 func (v *Interpreter) VisitClassStmt(stmt *ast.ClassStmt) error {
+	var superclass *Class
+	if stmt.Superclass != nil {
+		c, err := v.evaluate(stmt.Superclass)
+		if err != nil {
+			return err
+		}
+		if cast, ok := c.(*Class); !ok {
+			return &RuntimeError{Token: &stmt.Superclass.Name, Message: "Superclass must be a class."}
+		} else {
+			superclass = cast
+		}
+	}
+
 	v.environment.define(stmt.Name.Lexeme, nil)
+
+	// if superclass, store a reference to super
+	if stmt.Superclass != nil {
+		v.environment = NewEnvironmentWithEnclosing(v.environment)
+		v.environment.define("super", superclass)
+	}
 
 	// build static methods
 	staticMethods := make(map[string]*Function)
@@ -460,8 +516,13 @@ func (v *Interpreter) VisitClassStmt(stmt *ast.ClassStmt) error {
 		methods[method.Name.Lexeme] = fn
 	}
 
-	metaClass := NewClass(fmt.Sprintf("%v metaclass", stmt.Name.Lexeme), staticMethods, nil)
-	class := NewClass(stmt.Name.Lexeme, methods, metaClass)
+	metaClass := NewClass(fmt.Sprintf("%v metaclass", stmt.Name.Lexeme), staticMethods, nil, nil)
+	class := NewClass(stmt.Name.Lexeme, methods, metaClass, superclass)
+
+	// pop the environment
+	if superclass != nil {
+		v.environment = v.environment.enclosing
+	}
 
 	if err := v.environment.assign(stmt.Name, class); err != nil {
 		return err

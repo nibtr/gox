@@ -101,9 +101,14 @@ func (v astPrinter) VisitVariable(n *ast.Variable) (any, error) {
 	return n.Name.Lexeme, nil
 }
 
+func (v astPrinter) VisitSuperExpr(n *ast.SuperExpr) (any, error) {
+	return "(super " + n.Method.Lexeme + ")", nil
+}
+
 func (v astPrinter) parenthesize(name string, expressions ...ast.Expr) (string, error) {
 	var s strings.Builder
-	s.WriteString("(" + name)
+	s.WriteString("(")
+	s.WriteString(name)
 
 	for _, e := range expressions {
 		s.WriteString(" ")

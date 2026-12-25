@@ -167,6 +167,12 @@ func (p *parser) classDeclaration() (ast.Stmt, error) {
 		return nil, err
 	}
 
+	var superclass *ast.Variable
+	if p.match(lexer.LESS) {
+		p.consume(lexer.IDENTIFIER, "expect superclass name")
+		superclass = &ast.Variable{Name: *p.previous()}
+	}
+
 	_, err = p.consume(lexer.LEFT_BRACE, "Expect '{' before class body.")
 	if err != nil {
 		return nil, err
@@ -204,6 +210,7 @@ func (p *parser) classDeclaration() (ast.Stmt, error) {
 		Name:          *name,
 		Methods:       methods,
 		StaticMethods: staticMethods,
+		Superclass:    superclass,
 	}, nil
 }
 
@@ -720,6 +727,18 @@ func (p *parser) primary() (ast.Expr, error) {
 	if p.match(lexer.NUMBER, lexer.STRING) {
 		t := p.previous()
 		return &ast.Literal{Value: t.Literal}, nil
+	}
+	if p.match(lexer.SUPER) {
+		keyword := p.previous()
+		if _, err := p.consume(lexer.DOT, "Expect '.' after 'super'."); err != nil {
+			return nil, err
+		}
+		if method, err := p.consume(lexer.IDENTIFIER, "Expect superclass method name."); err != nil {
+			return nil, err
+		} else {
+			return &ast.SuperExpr{Keyword: *keyword, Method: *method}, nil
+		}
+
 	}
 	if p.match(lexer.THIS) {
 		t := p.previous()

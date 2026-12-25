@@ -66,6 +66,7 @@ arguments  -> expression ( "," expression )* ;
 primary    -> NUMBER | STRING | "true" | "false" | "nil"
               | "(" expression ")"
               | IDENTIFIER ;
+              | "super" "." IDENTIFIER ;
 ```
 
 ## Statements
@@ -78,7 +79,7 @@ declaration -> classDecl
              | varDecl 
              | statement ;
 
-classDecl   -> "class" IDENTIFER "{" "static"? function* "}" ;
+classDecl   -> "class" IDENTIFER ( "<" IDENTIFIER )? {" "static"? function* "}" ;
 
 funcDecl    -> "func" function ;
 function    -> IDENTIFER "(" parameters? ")" block ;

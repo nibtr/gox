@@ -22,6 +22,7 @@ const (
 const (
 	ClassTypeNone ClassType = iota
 	ClassTypeClass
+	ClassTypeSubclass
 )
 
 // Resolver is a struct that performs sematic-analysis in a new
@@ -74,8 +75,32 @@ func (r *Resolver) VisitClassStmt(stmt *ast.ClassStmt) error {
 	enclosingClass := r.CurrentClass
 	r.CurrentClass = ClassTypeClass
 
-	r.declare(&stmt.Name)
+	if err := r.declare(&stmt.Name); err != nil {
+		return err
+	}
+
 	r.define(&stmt.Name)
+
+	if stmt.Superclass != nil && stmt.Name.Lexeme == stmt.Superclass.Name.Lexeme {
+		return &parser.ParseError{
+			Token:   &stmt.Superclass.Name,
+			Message: "A class cannot inherit from itself.",
+		}
+	}
+
+	if stmt.Superclass != nil {
+		r.CurrentClass = ClassTypeSubclass
+		if err := r.resolveExpr(stmt.Superclass); err != nil {
+			return err
+		}
+	}
+
+	if stmt.Superclass != nil {
+		r.beginScope()
+		if sc, ok := peek(r.Scopes); ok {
+			sc["super"] = true
+		}
+	}
 
 	r.beginScope()
 	if sc, ok := peek(r.Scopes); ok {
@@ -87,17 +112,42 @@ func (r *Resolver) VisitClassStmt(stmt *ast.ClassStmt) error {
 		if method.Name.Lexeme == "init" {
 			decl = FunctionTypeInitializer
 		}
-		r.resolveFunction(&method, decl)
+		if err := r.resolveFunction(&method, decl); err != nil {
+			return err
+		}
 	}
 
 	for _, method := range stmt.StaticMethods {
-		r.resolveFunction(&method, FunctionTypeMethod)
+		if err := r.resolveFunction(&method, FunctionTypeMethod); err != nil {
+			return err
+		}
 	}
 
 	r.endScope()
-	r.CurrentClass = enclosingClass
 
+	if stmt.Superclass != nil {
+		r.endScope()
+	}
+
+	r.CurrentClass = enclosingClass
 	return nil
+}
+
+func (r *Resolver) VisitSuperExpr(expr *ast.SuperExpr) (any, error) {
+	if r.CurrentClass == ClassTypeNone {
+		return nil, &parser.ParseError{
+			Token:   &expr.Keyword,
+			Message: "Cannot use 'super' outside of a class.",
+		}
+	} else if r.CurrentClass != ClassTypeSubclass {
+		return nil, &parser.ParseError{
+			Token:   &expr.Keyword,
+			Message: "Cannot use 'super' in a class with no superclass.",
+		}
+	}
+
+	r.resolveLocal(expr, &expr.Keyword)
+	return nil, nil
 }
 
 func (r *Resolver) VisitBlockStmt(stmt *ast.BlockStmt) error {
@@ -292,13 +342,19 @@ func (r *Resolver) VisitTernary(expr *ast.Ternary) (any, error) {
 }
 
 func (r *Resolver) VisitGetExpr(n *ast.GetExpr) (any, error) {
-	r.resolveExpr(n.Object)
+	if err := r.resolveExpr(n.Object); err != nil {
+		return nil, err
+	}
 	return nil, nil
 }
 
 func (r *Resolver) VisitSetExpr(n *ast.SetExpr) (any, error) {
-	r.resolveExpr(n.Value)
-	r.resolveExpr(n.Object)
+	if err := r.resolveExpr(n.Value); err != nil {
+		return nil, err
+	}
+	if err := r.resolveExpr(n.Object); err != nil {
+		return nil, err
+	}
 	return nil, nil
 }
 

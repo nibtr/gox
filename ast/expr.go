@@ -31,6 +31,8 @@ type ExprVisitor interface {
 	VisitSetExpr(n *SetExpr) (any, error)
 	// VisitThisExpr evaluates a this expression
 	VisitThisExpr(n *ThisExpr) (any, error)
+	// VisitSuperExpr evaluates a super expression
+	VisitSuperExpr(n *SuperExpr) (any, error)
 }
 
 type Expr interface {
@@ -98,6 +100,11 @@ type ThisExpr struct {
 	Keyword lexer.Token
 }
 
+type SuperExpr struct {
+	Keyword lexer.Token
+	Method  lexer.Token
+}
+
 func (n *Assign) Accept(v ExprVisitor) (any, error) {
 	return v.VisitAssignExpr(n)
 }
@@ -144,4 +151,8 @@ func (n *SetExpr) Accept(v ExprVisitor) (any, error) {
 
 func (n *ThisExpr) Accept(v ExprVisitor) (any, error) {
 	return v.VisitThisExpr(n)
+}
+
+func (n *SuperExpr) Accept(v ExprVisitor) (any, error) {
+	return v.VisitSuperExpr(n)
 }
