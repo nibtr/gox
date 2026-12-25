@@ -2,24 +2,15 @@ package runtime
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/nibtr/gox/ast"
 )
 
-// Clock returns the current time in seconds since the Unix epoch.
-type Clock struct{}
-
-func (f *Clock) Arity() int {
-	return 0
-}
-
-func (f *Clock) Call(i *Interpreter, args []any) (any, error) {
-	return float64(time.Now().Unix()), nil
-}
-
-func (f *Clock) String() string {
-	return "<native fn>"
+type Callable interface {
+	// Arity() returns the number of arguments a function or operation expects.
+	Arity() int
+	// Call calls the function or operation with a list of arguments
+	Call(i *Interpreter, args []any) (any, error)
 }
 
 // Function represents a general function

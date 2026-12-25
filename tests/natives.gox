@@ -1,0 +1,5 @@
+var a = input();
+print a;
+
+var b = clock();
+print b;

@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"fmt"
+	"os"
 	"reflect"
 	"strings"
 
@@ -14,9 +15,6 @@ const (
 	operandsMustBeTwoNumbersErrMsg = "operands must be two numbers"
 	operandMustBeNumberErrMsg      = "operand must be a number"
 	operandsMustBeStrOrNumErrMsg   = "operands must be two strings or numbers"
-
-	// navtive functions
-	nativeClock = "clock"
 )
 
 type Interpreter struct {
@@ -31,7 +29,7 @@ func NewInterpreter() *Interpreter {
 	globals := NewEnvironment()
 
 	// stuff native-functions in global scope
-	globals.define(nativeClock, &Clock{})
+	defineBuiltins(globals, os.Stdin)
 
 	return &Interpreter{
 		globals:     globals,
@@ -276,7 +274,12 @@ func (v *Interpreter) VisitCall(expr *ast.Call) (any, error) {
 		}
 	}
 
-	return function.Call(v, arguments)
+	result, err := function.Call(v, arguments)
+	if _, isNative := function.(*NativeFunction); isNative && err != nil {
+		// natives don't know their call site, so attach it here
+		return nil, &RuntimeError{Token: &expr.Paren, Message: err.Error()}
+	}
+	return result, err
 }
 
 func (v *Interpreter) VisitGrouping(expr *ast.Grouping) (any, error) {
