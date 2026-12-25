@@ -66,6 +66,7 @@ arguments  -> expression ( "," expression )* ;
 primary    -> NUMBER | STRING | "true" | "false" | "nil"
               | "(" expression ")"
               | IDENTIFIER ;
+              | "super" "." IDENTIFIER ;
 ```
 
 ## Statements

@@ -728,6 +728,18 @@ func (p *parser) primary() (ast.Expr, error) {
 		t := p.previous()
 		return &ast.Literal{Value: t.Literal}, nil
 	}
+	if p.match(lexer.SUPER) {
+		keyword := p.previous()
+		if _, err := p.consume(lexer.DOT, "Expect '.' after 'super'."); err != nil {
+			return nil, err
+		}
+		if method, err := p.consume(lexer.IDENTIFIER, "Expect superclass method name."); err != nil {
+			return nil, err
+		} else {
+			return &ast.SuperExpr{Keyword: *keyword, Method: *method}, nil
+		}
+
+	}
 	if p.match(lexer.THIS) {
 		t := p.previous()
 		return &ast.ThisExpr{Keyword: *t}, nil
