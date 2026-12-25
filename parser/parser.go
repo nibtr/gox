@@ -122,8 +122,12 @@ func (p *parser) function(kind string) (ast.Stmt, error) {
 		}
 	}
 
-	_, err = p.consume(lexer.RIGHT_PAREN, "expect ')' after parameters.")
-	_, err = p.consume(lexer.LEFT_BRACE, fmt.Sprintf("expect '{' before %s body.", kind))
+	if _, err := p.consume(lexer.RIGHT_PAREN, "expect ')' after parameters."); err != nil {
+		return nil, err
+	}
+	if _, err = p.consume(lexer.LEFT_BRACE, fmt.Sprintf("expect '{' before %s body.", kind)); err != nil {
+		return nil, err
+	}
 
 	body, err := p.block()
 	if err != nil {
@@ -169,8 +173,11 @@ func (p *parser) classDeclaration() (ast.Stmt, error) {
 
 	var superclass *ast.Variable
 	if p.match(lexer.LESS) {
-		p.consume(lexer.IDENTIFIER, "expect superclass name")
-		superclass = &ast.Variable{Name: *p.previous()}
+		name, err := p.consume(lexer.IDENTIFIER, "expect superclass name")
+		if err != nil {
+			return nil, err
+		}
+		superclass = &ast.Variable{Name: *name}
 	}
 
 	_, err = p.consume(lexer.LEFT_BRACE, "Expect '{' before class body.")
@@ -492,7 +499,7 @@ func (p *parser) assignment() (ast.Expr, error) {
 			}, nil
 		}
 
-		p.error(equals, "invalid assignment target.")
+		return nil, p.error(equals, "invalid assignment target.")
 	}
 
 	return expr, nil

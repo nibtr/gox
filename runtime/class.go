@@ -38,7 +38,9 @@ func (f *Class) Call(i *Interpreter, args []any) (any, error) {
 	instance := NewClassInstance(f, make(map[string]any))
 	initializer := f.findMethod("init")
 	if initializer != nil {
-		initializer.Bind(instance).Call(i, args)
+		if _, err := initializer.Bind(instance).Call(i, args); err != nil {
+			return nil, err
+		}
 	}
 	return instance, nil
 }

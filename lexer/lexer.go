@@ -158,7 +158,7 @@ func (l *lexer) scanToken() *LexerError {
 
 	default:
 		if l.isDigit(c) {
-			l.number()
+			return l.number()
 		} else if l.isAlpha(c) {
 			l.identifier()
 		} else {
@@ -234,8 +234,8 @@ func (l *lexer) string() *LexerError {
 	return nil
 }
 
-// number checks if current token is a number
-func (l *lexer) number() {
+// number consumes the `current` to get the literal number value
+func (l *lexer) number() *LexerError {
 	// consume digits
 	for l.isDigit(l.peek()) {
 		l.advance()
@@ -252,9 +252,18 @@ func (l *lexer) number() {
 		}
 	}
 
-	// TODO: check this error again, see if need to return error
-	value, _ := strconv.ParseFloat(l.source[l.start:l.current], 64)
+	lexeme := l.source[l.start:l.current]
+	value, err := strconv.ParseFloat(lexeme, 64)
+	if err != nil {
+		// the lexeme is always well-formed here, so this means it overflows float64
+		return &LexerError{
+			Message: "Number literal out of range",
+			Line:    l.line,
+		}
+	}
+
 	l.addToken(NUMBER, value)
+	return nil
 }
 
 // identifier checks if current token is an identifier

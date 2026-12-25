@@ -1,8 +1,25 @@
 package lexer
 
 import (
+	"errors"
+	"strings"
 	"testing"
 )
+
+func TestLexerNumberOutOfRange(t *testing.T) {
+	// 400 digits overflows float64 (max ~1.8e308)
+	source := "\n" + strings.Repeat("9", 400) + ";"
+
+	_, err := NewLexer(source).ScanTokens()
+
+	var lexErr *LexerError
+	if !errors.As(err, &lexErr) {
+		t.Fatalf("expected *LexerError, got %v", err)
+	}
+	if lexErr.Line != 2 {
+		t.Errorf("expected error on line 2, got line %d", lexErr.Line)
+	}
+}
 
 func TestLexer(t *testing.T) {
 	tests := []struct {
