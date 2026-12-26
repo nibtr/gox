@@ -1,0 +1,29 @@
+// happy path
+print Math;              // <native module Math>
+print Math.pi;           // 3.141592653589793
+print Math.sqrt(16);     // 4
+print Math.pow(2, 10);   // 1024
+print Math.floor(2.7);   // 2
+
+// redefine global module
+// class Math {}
+// print Math.floor(-2.5);  // runtime error: error at 'floor': Undefined property 'floor' on class Math.
+
+// functions are first class
+var sqrt = Math.sqrt;
+print sqrt(81);          // 9
+
+// divisibility check
+func isDivisible(n, d) {
+  return Math.floor(n / d) * d == n;
+}
+print isDivisible(6, 2); // true
+print isDivisible(5, 2); // false
+
+// Edge cases
+// Math.sqrt("x");   // runtime error: Math.sqrt: argument 1 must be a number.
+// Math.sqrt(-1);    // runtime error: Math.sqrt: result is undefined or out of range.
+// Math.pow(2);      // runtime error: expected 2 arguments but got 1.
+// Math.nope;        // runtime error: Undefined property 'nope' on Math.
+// Math.pi = 3;      // runtime error: Only instances have fields.
+

@@ -63,7 +63,7 @@ func (f *Class) Get(name lexer.Token) (any, error) {
 
 	return nil, &RuntimeError{
 		Token:   &name,
-		Message: fmt.Sprintf("Undefined property '%v'.", name.Lexeme),
+		Message: fmt.Sprintf("Undefined property '%v' on class %v.", name.Lexeme, f.Name),
 	}
 }
 
